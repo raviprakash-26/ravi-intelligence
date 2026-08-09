@@ -283,7 +283,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                   </p>
                 </div>
                 <div className="max-w-md mx-auto relative z-10">
-                  <NewsletterForm />
+                  <NewsletterForm source={`blog/${slug}`} />
                 </div>
                 <p className="text-[10px] sm:text-xs text-slate-455 dark:text-slate-500 select-none relative z-10 leading-none">
                   No spam. Unsubscribe anytime.

@@ -238,3 +238,33 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE INDEX IF NOT EXISTS idx_comments_content
   ON comments(content_kind, content_slug, created_at);
 CREATE INDEX IF NOT EXISTS idx_comments_reader ON comments(reader_id);
+
+/* ==================================================================== */
+/* Newsletter                                                           */
+/* ==================================================================== */
+
+-- Subscribers are not readers. Handing over an email address to hear from
+-- someone occasionally is a much smaller commitment than making an account,
+-- and requiring one to do the other would cost subscriptions for nothing.
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  id                TEXT PRIMARY KEY,
+  email             TEXT NOT NULL,
+  -- SUBSCRIBED or UNSUBSCRIBED. Unsubscribing keeps the row: the address has
+  -- to stay on record precisely so it is not mailed again, and so that
+  -- re-subscribing later is one step rather than a duplicate.
+  status            TEXT NOT NULL DEFAULT 'SUBSCRIBED',
+  -- Unguessable, and the only thing needed to unsubscribe. Every list promises
+  -- "unsubscribe anytime"; asking someone to sign in first is how that promise
+  -- gets broken.
+  unsubscribe_token TEXT NOT NULL,
+  -- Where they signed up, e.g. 'blog/excel-beginners-guide'. Useful for
+  -- knowing which writing actually earns subscriptions.
+  source            TEXT,
+  created_at        TEXT NOT NULL,
+  unsubscribed_at   TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_newsletter_email
+  ON newsletter_subscribers(email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_newsletter_token
+  ON newsletter_subscribers(unsubscribe_token);

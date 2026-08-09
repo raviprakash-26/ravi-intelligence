@@ -298,3 +298,91 @@ describe("reader sessions", () => {
     expect(readers.getLiveReaderSession(session.id)).toBeNull();
   });
 });
+
+/* ================================================================== */
+/* Newsletter                                                          */
+/* ================================================================== */
+
+describe("newsletter subscriptions", () => {
+  let list: typeof import("@/lib/db/newsletter-repository");
+
+  beforeAll(async () => {
+    list = await import("@/lib/db/newsletter-repository");
+  });
+
+  it("normalises the address, so one person is one subscriber", () => {
+    list.subscribe({ email: "  Person@Example.COM " });
+    const again = list.subscribe({ email: "person@example.com" });
+
+    expect(again.outcome).toBe("ALREADY_SUBSCRIBED");
+    expect(list.findByEmail("PERSON@EXAMPLE.com")?.email).toBe(
+      "person@example.com"
+    );
+  });
+
+  it("reports what actually happened rather than always claiming success", () => {
+    // Telling someone already on the list that they have been added is a small
+    // lie, and the copy shown to them depends on this being accurate.
+    const first = list.subscribe({ email: "fresh@example.com" });
+    expect(first.outcome).toBe("SUBSCRIBED");
+
+    const second = list.subscribe({ email: "fresh@example.com" });
+    expect(second.outcome).toBe("ALREADY_SUBSCRIBED");
+  });
+
+  it("keeps the row when someone leaves, and takes them back cleanly", () => {
+    const { subscriber } = list.subscribe({ email: "leaver@example.com" });
+
+    const gone = list.unsubscribeByToken(subscriber.unsubscribeToken)!;
+    expect(gone.status).toBe("UNSUBSCRIBED");
+    expect(gone.unsubscribedAt).not.toBeNull();
+
+    // The address stays on record precisely so it is not written to again.
+    expect(list.findByEmail("leaver@example.com")).not.toBeNull();
+
+    const back = list.subscribe({ email: "leaver@example.com" });
+    expect(back.outcome).toBe("RESUBSCRIBED");
+    expect(back.subscriber.status).toBe("SUBSCRIBED");
+    expect(back.subscriber.unsubscribedAt).toBeNull();
+  });
+
+  it("treats unsubscribing twice as fine, because mail clients prefetch links", () => {
+    const { subscriber } = list.subscribe({ email: "twice@example.com" });
+
+    expect(list.unsubscribeByToken(subscriber.unsubscribeToken)?.status).toBe(
+      "UNSUBSCRIBED"
+    );
+    expect(list.unsubscribeByToken(subscriber.unsubscribeToken)?.status).toBe(
+      "UNSUBSCRIBED"
+    );
+  });
+
+  it("gives every subscriber a distinct, long token", () => {
+    const one = list.subscribe({ email: "token-one@example.com" }).subscriber;
+    const two = list.subscribe({ email: "token-two@example.com" }).subscriber;
+
+    expect(one.unsubscribeToken).not.toBe(two.unsubscribeToken);
+    // 32 random bytes in base64url. Short enough to guess is short enough to
+    // unsubscribe strangers with.
+    expect(one.unsubscribeToken.length).toBeGreaterThanOrEqual(40);
+  });
+
+  it("ignores a token nobody was issued", () => {
+    expect(list.unsubscribeByToken("not-a-real-token")).toBeNull();
+  });
+
+  it("counts the two states separately and remembers the source", () => {
+    const fresh = list.subscribe({
+      email: "counted@example.com",
+      source: "blog/some-article",
+    });
+    expect(fresh.subscriber.source).toBe("blog/some-article");
+
+    const counts = list.countSubscribers();
+    expect(counts.subscribed).toBeGreaterThan(0);
+    expect(counts.unsubscribed).toBeGreaterThan(0);
+
+    const onlySubscribed = list.listSubscribers({ status: "SUBSCRIBED" });
+    expect(onlySubscribed.every((row) => row.status === "SUBSCRIBED")).toBe(true);
+  });
+});

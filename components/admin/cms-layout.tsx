@@ -3,7 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ShieldCheck, LayoutDashboard, FileText, ShoppingBag, Sparkles, LogOut, TrendingUp, MessageSquare } from "lucide-react";
+import { ShieldCheck, LayoutDashboard, FileText, ShoppingBag, Sparkles, LogOut, TrendingUp, MessageSquare, Mail } from "lucide-react";
 import { adminSignOut } from "@/lib/admin/actions";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ export function CmsLayout({ children }: CmsLayoutProps) {
     { name: "Resources", href: "/admin/resources", icon: <ShoppingBag className="h-4.5 w-4.5" /> },
     { name: "Prompts", href: "/admin/prompts", icon: <Sparkles className="h-4.5 w-4.5" /> },
     { name: "Comments", href: "/admin/comments", icon: <MessageSquare className="h-4.5 w-4.5" /> },
+    { name: "Newsletter", href: "/admin/newsletter", icon: <Mail className="h-4.5 w-4.5" /> },
     { name: "SEO & Growth", href: "/admin/growth", icon: <TrendingUp className="h-4.5 w-4.5" /> },
   ];
 

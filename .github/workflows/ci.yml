@@ -42,7 +42,7 @@ jobs:
       # the work this branch is actually doing. Gating on them today would
       # leave CI permanently red and teach everyone to ignore it.
       - name: Lint
-        run: npx eslint lib/accounting lib/auth lib/billing lib/books lib/db lib/reader lib/admin components/books components/reader app/books app/account app/api/comments app/admin/comments app/admin/login proxy.ts e2e
+        run: npx eslint lib/accounting lib/auth lib/billing lib/books lib/db lib/reader lib/admin lib/newsletter components/books components/reader components/ui/newsletter-form.tsx app/books app/account app/newsletter app/api/comments app/api/admin/newsletter-export app/admin/comments app/admin/newsletter app/admin/login proxy.ts e2e
 
       - name: Unit tests
         run: npm test

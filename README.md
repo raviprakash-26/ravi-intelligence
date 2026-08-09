@@ -37,6 +37,15 @@ one fails closed rather than falling back to a default.
 | `READER_SESSION_SECRET` | Reader accounts | Falls back to `BOOKS_SESSION_SECRET`. |
 | `ADMIN_SESSION_SECRET` | Admin cookie signing | Falls back to `BOOKS_SESSION_SECRET`. |
 | `BOOKS_DATABASE_PATH` | Both databases | Defaults to a file in the project root. |
+| `NEWSLETTER_PROVIDER` | Forwarding subscriptions | One of `beehiiv`, `convertkit`, `mailchimp`, `resend`. Optional — see below. |
+| `NEWSLETTER_API_KEY` | Forwarding subscriptions | Required alongside the provider. |
+| `NEWSLETTER_LIST_ID` / `NEWSLETTER_FORM_ID` | Forwarding subscriptions | Provider-specific. |
+
+Subscribers are always recorded in this site's own database, whether or not a
+mailing provider is configured. A provider is where sending happens, not where
+the truth lives — a site whose subscriber list exists only inside someone else's
+account does not have a list of its own. Configure one and subscriptions are
+forwarded as well; a failure there is logged and does not lose the address.
 
 Reader, books and administrator cookies are each signed over a distinct domain
 prefix, so a cookie minted for one cannot be presented as another even when they
