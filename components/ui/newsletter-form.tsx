@@ -4,17 +4,25 @@ import * as React from "react";
 import { Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { subscribe } from "@/lib/newsletter/actions";
 
-export function NewsletterForm() {
+/**
+ * @param source Where the subscription came from, e.g. "blog/some-article".
+ *   Recorded so it is possible to tell which writing actually earns
+ *   subscriptions.
+ */
+export function NewsletterForm({ source }: { source?: string } = {}) {
   const [email, setEmail] = React.useState("");
   const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = React.useState("");
+  const [successMessage, setSuccessMessage] = React.useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
 
-    // Simple email regex validation
+    // Checked here for a quick answer, and again on the server, which is the
+    // check that counts.
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       setStatus("error");
@@ -24,11 +32,24 @@ export function NewsletterForm() {
 
     setStatus("loading");
 
-    // Simulate API registration call
-    setTimeout(() => {
+    const data = new FormData();
+    data.set("email", email);
+    if (source) data.set("source", source);
+
+    try {
+      const result = await subscribe({}, data);
+      if (result.error) {
+        setStatus("error");
+        setErrorMessage(result.error);
+        return;
+      }
+      setSuccessMessage(result.message ?? "You are on the list.");
       setStatus("success");
       setEmail("");
-    }, 1200);
+    } catch {
+      setStatus("error");
+      setErrorMessage("Something went wrong. Please try again.");
+    }
   };
 
   return (
@@ -42,9 +63,7 @@ export function NewsletterForm() {
             className="flex items-center gap-3 p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
           >
             <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
-            <div className="text-sm font-medium">
-              Thank you! You have successfully subscribed to Ravi Intelligence.
-            </div>
+            <div className="text-sm font-medium">{successMessage}</div>
           </motion.div>
         ) : (
           <motion.form

@@ -146,3 +146,125 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_audit_tenant_time
   ON audit_log(tenant_id, created_at);
+
+/* ==================================================================== */
+/* Reader platform                                                      */
+/*                                                                      */
+/* Everything above belongs to the books product, where every row is    */
+/* scoped to a tenant. The tables below are the public side of the site */
+/* — the people who read articles and work through learning paths.      */
+/*                                                                      */
+/* They are deliberately a separate identity from `users`. A books user */
+/* is a member of staff at one shop and is meaningless without their    */
+/* tenant; a reader is one person with no tenant at all. Folding the    */
+/* two into one table would mean either a nullable tenant_id on the     */
+/* table whose whole point is that tenant_id is never null, or a reader */
+/* holding a phantom tenant. Two tables, one shared password helper.    */
+/* ==================================================================== */
+
+CREATE TABLE IF NOT EXISTS readers (
+  id             TEXT PRIMARY KEY,
+  email          TEXT NOT NULL,
+  -- Same scrypt scheme as books users; lib/auth/password.ts serves both.
+  password_hash  TEXT NOT NULL,
+  password_salt  TEXT NOT NULL,
+  name           TEXT NOT NULL,
+  created_at     TEXT NOT NULL,
+  last_login_at  TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_readers_email ON readers(email);
+
+CREATE TABLE IF NOT EXISTS reader_sessions (
+  id          TEXT PRIMARY KEY,
+  reader_id   TEXT NOT NULL REFERENCES readers(id) ON DELETE CASCADE,
+  expires_at  TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  user_agent  TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_reader_sessions_reader
+  ON reader_sessions(reader_id);
+CREATE INDEX IF NOT EXISTS idx_reader_sessions_expiry
+  ON reader_sessions(expires_at);
+
+-- One row per lesson finished. The composite primary key makes completing a
+-- lesson twice a no-op rather than a duplicate, which matters because the
+-- client marks completion optimistically and may retry.
+CREATE TABLE IF NOT EXISTS lesson_progress (
+  reader_id    TEXT NOT NULL REFERENCES readers(id) ON DELETE CASCADE,
+  path_slug    TEXT NOT NULL,
+  lesson_slug  TEXT NOT NULL,
+  completed_at TEXT NOT NULL,
+  PRIMARY KEY (reader_id, path_slug, lesson_slug)
+);
+
+CREATE INDEX IF NOT EXISTS idx_lesson_progress_reader_path
+  ON lesson_progress(reader_id, path_slug);
+
+-- Issued once a path is complete. The id is the public certificate number, so
+-- it is what a third party looks up to check the thing is real; the unique
+-- index stops one path yielding two certificates for the same reader.
+CREATE TABLE IF NOT EXISTS certificates (
+  id         TEXT PRIMARY KEY,
+  reader_id  TEXT NOT NULL REFERENCES readers(id) ON DELETE CASCADE,
+  path_slug  TEXT NOT NULL,
+  -- Denormalised so a certificate still reads correctly if the reader later
+  -- changes their display name or the path is retitled. A certificate is a
+  -- record of a moment and must not silently rewrite itself.
+  reader_name TEXT NOT NULL,
+  path_title  TEXT NOT NULL,
+  lesson_count INTEGER NOT NULL,
+  issued_at  TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_certificates_reader_path
+  ON certificates(reader_id, path_slug);
+
+-- Reader comments. content_kind lets one table serve articles, news and
+-- prompts rather than growing a table per content type.
+CREATE TABLE IF NOT EXISTS comments (
+  id           TEXT PRIMARY KEY,
+  reader_id    TEXT NOT NULL REFERENCES readers(id) ON DELETE CASCADE,
+  content_kind TEXT NOT NULL,
+  content_slug TEXT NOT NULL,
+  body         TEXT NOT NULL,
+  -- PUBLISHED or HIDDEN. Moderation hides rather than deletes, so a thread
+  -- keeps its shape and a decision can be reversed.
+  status       TEXT NOT NULL DEFAULT 'PUBLISHED',
+  created_at   TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_content
+  ON comments(content_kind, content_slug, created_at);
+CREATE INDEX IF NOT EXISTS idx_comments_reader ON comments(reader_id);
+
+/* ==================================================================== */
+/* Newsletter                                                           */
+/* ==================================================================== */
+
+-- Subscribers are not readers. Handing over an email address to hear from
+-- someone occasionally is a much smaller commitment than making an account,
+-- and requiring one to do the other would cost subscriptions for nothing.
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  id                TEXT PRIMARY KEY,
+  email             TEXT NOT NULL,
+  -- SUBSCRIBED or UNSUBSCRIBED. Unsubscribing keeps the row: the address has
+  -- to stay on record precisely so it is not mailed again, and so that
+  -- re-subscribing later is one step rather than a duplicate.
+  status            TEXT NOT NULL DEFAULT 'SUBSCRIBED',
+  -- Unguessable, and the only thing needed to unsubscribe. Every list promises
+  -- "unsubscribe anytime"; asking someone to sign in first is how that promise
+  -- gets broken.
+  unsubscribe_token TEXT NOT NULL,
+  -- Where they signed up, e.g. 'blog/excel-beginners-guide'. Useful for
+  -- knowing which writing actually earns subscriptions.
+  source            TEXT,
+  created_at        TEXT NOT NULL,
+  unsubscribed_at   TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_newsletter_email
+  ON newsletter_subscribers(email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_newsletter_token
+  ON newsletter_subscribers(unsubscribe_token);

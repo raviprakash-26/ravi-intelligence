@@ -48,7 +48,7 @@ export function Footer() {
             <h4 className="text-sm font-semibold text-foreground mb-2">
               Subscribe to our editorial newsletter
             </h4>
-            <NewsletterForm />
+            <NewsletterForm source="footer" />
           </div>
         </div>
 
