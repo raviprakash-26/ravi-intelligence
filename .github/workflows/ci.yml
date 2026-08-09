@@ -34,12 +34,15 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      # Scoped to the paths this project owns. A repo-wide `npm run lint`
-      # currently fails on three violations that predate these directories
-      # (two in components/search/search-palette.tsx, one in lib/newsletter.ts);
-      # widen this to `npm run lint` once those are cleared.
+      # Scoped to the paths this project owns, and widened as it grows. A
+      # repo-wide `npm run lint` currently fails on 40 errors across 27 files
+      # that predate these directories — mostly React Compiler rules the
+      # existing components have never been held to. That is a real cleanup,
+      # but it is its own change: sweeping 27 unrelated files here would bury
+      # the work this branch is actually doing. Gating on them today would
+      # leave CI permanently red and teach everyone to ignore it.
       - name: Lint
-        run: npx eslint lib/accounting lib/auth lib/billing lib/books lib/db components/books app/books proxy.ts e2e
+        run: npx eslint lib/accounting lib/auth lib/billing lib/books lib/db lib/reader lib/admin components/books components/reader app/books app/account app/api/comments app/admin/comments app/admin/login proxy.ts e2e
 
       - name: Unit tests
         run: npm test
