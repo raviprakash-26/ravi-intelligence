@@ -63,6 +63,14 @@ export interface Comment {
 /* Readers                                                             */
 /* ------------------------------------------------------------------ */
 
+/*
+ * better-sqlite3 returns rows as untyped objects, so every mapper below takes
+ * `any` and narrows it into one of the shapes declared above. The types the
+ * rest of the application sees are the ones on the way out, which is where
+ * they earn their keep. repository.ts does the same for the books tables.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 function toReader(row: {
   id: string;
   email: string;

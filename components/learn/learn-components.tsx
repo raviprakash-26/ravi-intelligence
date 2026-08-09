@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LearningPath, LessonItem, QuizItem } from "@/types";
+import { completeLesson } from "@/lib/reader/actions";
 import { cn } from "@/lib/utils";
 
 // LocalStorage key for progress tracking
@@ -15,7 +16,22 @@ const PROGRESS_KEY = "ravi-intelligence-learn-progress";
 export function getProgress(): Record<string, string[]> {
   if (typeof window === "undefined") return {};
   const data = localStorage.getItem(PROGRESS_KEY);
-  return data ? JSON.parse(data) : {};
+  try {
+    return data ? JSON.parse(data) : {};
+  } catch {
+    // A corrupted entry should cost the reader their history, not every page
+    // that reads it. Starting over beats throwing on render.
+    return {};
+  }
+}
+
+/** Writes to localStorage only. Used by the server sync to avoid a loop. */
+export function setLocalProgress(pathSlug: string, lessonSlugs: string[]) {
+  if (typeof window === "undefined") return;
+  const progress = getProgress();
+  progress[pathSlug] = lessonSlugs;
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  window.dispatchEvent(new Event("learn-progress-updated"));
 }
 
 export function saveProgress(pathSlug: string, lessonSlug: string) {
@@ -29,6 +45,14 @@ export function saveProgress(pathSlug: string, lessonSlug: string) {
     // Trigger custom event to notify components
     window.dispatchEvent(new Event("learn-progress-updated"));
   }
+
+  // Tell the server too. It no-ops for a guest, whose progress is only ever
+  // theirs and their browser's, so this needs no signed-in check here and the
+  // local write above stays the source of truth for the current page.
+  void completeLesson(pathSlug, lessonSlug).catch(() => {
+    // A failed sync must not break the lesson. The local record still stands
+    // and the next page load reconciles it.
+  });
 }
 
 // ========================================================

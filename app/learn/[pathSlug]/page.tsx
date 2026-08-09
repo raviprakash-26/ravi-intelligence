@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Award, Clock, BookOpen } from "lucide-react";
+import { ChevronRight, Clock, BookOpen } from "lucide-react";
 import { AnnouncementBar, Navbar, Footer } from "@/components/layout";
 import { Badge } from "@/components/ui/badge";
 import { getPathBySlug, getLessonsForPath, getAllPaths } from "@/lib/learn";
 import { Roadmap, ProgressBar } from "@/components/learn/learn-components";
+import { CertificatePanel } from "@/components/learn/certificate-panel";
+import { LearnProgressSync } from "@/components/learn/progress-sync";
 import { BreadcrumbsSchema } from "@/components/common/seo";
+import { getCertificateForPath, getCompletedLessons, getCurrentReader } from "@/lib/reader/dal";
 
 interface PageProps {
   params: Promise<{ pathSlug: string }>;
@@ -20,6 +23,15 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
   }
 
   const lessonsList = await getLessonsForPath(pathSlug);
+
+  // The signed-in reader's record. A guest gets an empty list and no
+  // certificate, which is the truthful answer: their progress lives in their
+  // own browser and the server has never seen it.
+  const [reader, serverCompleted, certificate] = await Promise.all([
+    getCurrentReader(),
+    getCompletedLessons(pathSlug),
+    getCertificateForPath(pathSlug),
+  ]);
 
   // Schema mappings
   const breadcrumbsList = [
@@ -120,18 +132,22 @@ export default async function LearningPathDetailPage({ params }: PageProps) {
             <Roadmap pathSlug={pathConfig.slug} lessons={lessonsList} />
           </section>
 
-          {/* Certificate Placeholder Block */}
-          <div className="p-6 rounded-2xl border border-dashed border-border bg-slate-50/50 dark:bg-slate-900/5 text-center space-y-3.5 select-none max-w-xl mx-auto">
-            <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-slate-900 text-slate-400 flex items-center justify-center mx-auto border border-border">
-              <Award className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <h4 className="font-extrabold text-sm text-foreground">Course Completion Certificate</h4>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                Complete all structured curriculum lessons in this learning pathway to claim your digital verified completion badge.
-              </p>
-            </div>
-          </div>
+          <CertificatePanel
+            pathSlug={pathSlug}
+            signedIn={reader !== null}
+            completedCount={
+              lessonsList.filter((lesson) => serverCompleted.includes(lesson.slug))
+                .length
+            }
+            totalLessons={lessonsList.length}
+            certificateId={certificate?.id ?? null}
+          />
+
+          <LearnProgressSync
+            pathSlug={pathSlug}
+            serverCompleted={serverCompleted}
+            signedIn={reader !== null}
+          />
 
         </div>
       </main>
