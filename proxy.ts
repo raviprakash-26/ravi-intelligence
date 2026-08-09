@@ -15,6 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const SESSION_COOKIE = "books_session";
+const ADMIN_COOKIE = "ri_admin";
 
 /** Signed-in area. Everything else under /books is public. */
 const PROTECTED_PREFIXES = [
@@ -51,9 +52,20 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // The CMS. Same reasoning as above — absence of the cookie is the only thing
+  // decided here, and the pages themselves re-check properly. Before this,
+  // nothing on the server stopped anyone opening /admin: the guard was a
+  // localStorage flag read in the browser, which hid the interface while the
+  // page still rendered and still fetched its content.
+  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+    if (!request.cookies.get(ADMIN_COOKIE)?.value) {
+      return NextResponse.redirect(new URL("/admin/login", request.nextUrl));
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/books/:path*"],
+  matcher: ["/books/:path*", "/admin/:path*"],
 };

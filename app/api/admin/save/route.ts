@@ -3,7 +3,18 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 
+import { isAdmin } from "@/lib/admin/session";
+
 export async function POST(req: Request) {
+  // This endpoint writes files into the content directory. It had no
+  // authorisation of any kind — the only thing between the open internet and
+  // arbitrary writes was that the CMS was the sole caller, which is not a
+  // control. The admin session is checked here rather than in the UI, because
+  // a POST needs no UI.
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "Not authorised." }, { status: 401 });
+  }
+
   try {
     const { type, slug, frontmatter, content } = await req.json();
 

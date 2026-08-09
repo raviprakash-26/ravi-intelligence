@@ -14,6 +14,7 @@ import { mdxComponentsList } from "@/components/blog/mdx-components";
 import { ReadingProgressBar, ScrollToTop } from "@/components/blog/reading-aids";
 import { NextPrevNav } from "@/components/blog/next-prev-nav";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
+import { Comments } from "@/components/reader/comments";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 import { Download } from "@/components/blog/mdx-components";
@@ -289,13 +290,7 @@ export default async function BlogPostPage({ params }: PageProps) {
                 </p>
               </div>
 
-              {/* Comments Placeholder */}
-              <div className="border-t border-border mt-12 pt-8 space-y-4 select-none max-w-[720px] mx-auto">
-                <h3 className="text-lg font-bold text-foreground">Comments (0)</h3>
-                <div className="p-6 rounded-xl border border-border bg-slate-50 dark:bg-slate-900/40 text-center text-slate-500 text-xs">
-                  Reader comments are disabled for guest accounts. Please sign in or join a membership plan in the future to comment.
-                </div>
-              </div>
+              <Comments contentKind="blog" contentSlug={slug} />
             </div>
 
             {/* Sticky Sidebar (Desktop only) */}

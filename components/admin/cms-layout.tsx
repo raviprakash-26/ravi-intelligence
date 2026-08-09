@@ -1,52 +1,37 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ShieldCheck, LayoutDashboard, FileText, ShoppingBag, Sparkles, LogOut, TrendingUp } from "lucide-react";
+import { ShieldCheck, LayoutDashboard, FileText, ShoppingBag, Sparkles, LogOut, TrendingUp, MessageSquare } from "lucide-react";
+import { adminSignOut } from "@/lib/admin/actions";
 import { cn } from "@/lib/utils";
 
 interface CmsLayoutProps {
   children: React.ReactNode;
 }
 
+/**
+ * The CMS shell.
+ *
+ * This used to decide for itself whether the visitor was allowed in, by reading
+ * a localStorage flag and rendering nothing when it was missing. That hid the
+ * interface without protecting anything: the page had already rendered on the
+ * server and fetched its content, and the flag was one console command away.
+ *
+ * Authorisation now happens before this component runs — the proxy turns away
+ * anyone without a signed cookie, and every mutation re-checks it server-side.
+ * What is left here is layout.
+ */
 export function CmsLayout({ children }: CmsLayoutProps) {
-  const router = useRouter();
   const pathname = usePathname();
-  const [authorized, setAuthorized] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    // Validate session token
-    const token = localStorage.getItem("ravi-intelligence-admin-session");
-    if (token === "active") {
-      setAuthorized(true);
-      setLoading(false);
-    } else {
-      router.push("/admin/login");
-    }
-  }, [router]);
-
-  const handleLogout = () => {
-    localStorage.removeItem("ravi-intelligence-admin-session");
-    router.push("/admin/login");
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-xs text-zinc-500 font-bold uppercase tracking-widest select-none">
-        Validating Admin Authorization...
-      </div>
-    );
-  }
-
-  if (!authorized) return null;
 
   const menuItems = [
     { name: "Dashboard", href: "/admin", icon: <LayoutDashboard className="h-4.5 w-4.5" /> },
     { name: "Articles", href: "/admin/articles", icon: <FileText className="h-4.5 w-4.5" /> },
     { name: "Resources", href: "/admin/resources", icon: <ShoppingBag className="h-4.5 w-4.5" /> },
     { name: "Prompts", href: "/admin/prompts", icon: <Sparkles className="h-4.5 w-4.5" /> },
+    { name: "Comments", href: "/admin/comments", icon: <MessageSquare className="h-4.5 w-4.5" /> },
     { name: "SEO & Growth", href: "/admin/growth", icon: <TrendingUp className="h-4.5 w-4.5" /> },
   ];
 
@@ -91,15 +76,18 @@ export function CmsLayout({ children }: CmsLayoutProps) {
           </nav>
         </div>
 
-        {/* Footer Log Out button */}
+        {/* Footer Log Out button. A form post, so the server clears the
+            cookie — signing out has to actually revoke something. */}
         <div className="p-4 border-t border-zinc-800 select-none">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-red-400 hover:bg-red-500/5 transition-all cursor-pointer border border-transparent hover:border-red-500/10"
-          >
-            <LogOut className="h-4.5 w-4.5" />
-            <span>Log Out Panel</span>
-          </button>
+          <form action={adminSignOut}>
+            <button
+              type="submit"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-red-400 hover:bg-red-500/5 transition-all cursor-pointer border border-transparent hover:border-red-500/10"
+            >
+              <LogOut className="h-4.5 w-4.5" />
+              <span>Log Out Panel</span>
+            </button>
+          </form>
         </div>
       </aside>
 

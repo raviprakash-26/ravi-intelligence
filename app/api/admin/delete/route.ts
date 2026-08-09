@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 
+import { isAdmin } from "@/lib/admin/session";
+
 export async function POST(req: Request) {
+  // Deletes content files. Same as the save endpoint: no authorisation existed
+  // here at all, so anyone able to send a POST could remove articles.
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "Not authorised." }, { status: 401 });
+  }
+
   try {
     const { type, slug, category } = await req.json();
 
